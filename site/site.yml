@@ -1,0 +1,137 @@
+# Datos de la web. El contenido de la documentación está en docs/.
+name: dinelco-rails
+module: Dinelco
+clients: { "client": "Dinelco::Client" }
+url: https://macsimacsi.github.io/dinelco-rails
+repo: https://github.com/macsimacsi/dinelco-rails
+raw: https://raw.githubusercontent.com/macsimacsi/dinelco-rails/main
+summary: "Gema de Ruby on Rails, no oficial, para cobrar con Dinelco Checkout en Paraguay: formulario embebido con 3DS, consulta de estado, avisos, reversa y tarjetas guardadas."
+headline: "Cobrá con Dinelco desde tu app Rails"
+lead: "Una gema para abrir Dinelco Checkout dentro de tu tienda, con 3DS incluido, y saber con certeza si un pago se aprobó. En español y con las trampas ya anotadas."
+fine: "Ruby 3.1 o superior, Rails 7.1 o superior. Licencia MIT."
+disclaimer: "Proyecto independiente y de código abierto. No es un producto oficial de Dinelco ni tiene su respaldo. Dinelco es una marca de su titular."
+
+colors: { field: "#a8380f", field-deep: "#6b2107", accent: "#6fd3c7", link: "#9c330d", link-night: "#ffb08f" }
+lace: { spokes: 56, petals: 14 }
+
+siblings:
+  - { name: bancard-rails, url: "https://macsimacsi.github.io/bancard-rails/" }
+  - { name: pagopar-rails, url: "https://macsimacsi.github.io/pagopar-rails/" }
+
+nav:
+  - title: Empezar
+    pages: [inicio-rapido, avisos, tarjetas, reversas]
+  - title: Hacerlo bien
+    pages: [tips, pruebas, produccion, errores]
+  - title: Consultar
+    pages: [referencia, agentes]
+
+flow:
+  title: "Así viaja un pago"
+  steps:
+    - who: "Tu servidor"
+      title: "Abre una sesión"
+      text: "Mandás monto y referencia. Dinelco devuelve un token que dura unos 10 minutos."
+    - who: "Tu página"
+      title: "Muestra el formulario"
+      text: "El cliente paga en un iframe de Dinelco, con 3DS. El número no pasa por tu servidor."
+    - who: "Dinelco"
+      title: "Avisa, sin firma"
+      text: "El engine mira la IP y tu app lo toma como una señal para consultar."
+    - who: "Tu app"
+      title: "Consulta y cierra"
+      text: "paid? compara estado, monto y referencia. Un job repasa los pendientes."
+
+code:
+  - caption: "Abrir la sesión"
+    language: ruby
+    source: |
+      response = Dinelco.client.create_session(
+        client_reference_id: payment.reference,
+        amount: payment.amount,
+        target_origin: request.base_url,
+        callback_url: "#{request.base_url}/dinelco/notifications"
+      )
+      payment.update!(
+        integrity_token: response["integrityToken"]
+      )
+  - caption: "Confirmar que se pagó"
+    language: ruby
+    source: |
+      session = Dinelco.client.session_by_reference(
+        payment.reference
+      )
+
+      if session.paid?(amount: payment.amount,
+                       reference: payment.reference)
+        payment.paid!
+      end
+
+tips:
+  - title: "El aviso no es una prueba"
+    text: "No tiene firma ni reintentos. Usalo para disparar una consulta y decidí con paid?."
+  - title: "Conciliar no es opcional"
+    text: "Un aviso perdido no vuelve. Un job cada pocos minutos evita pagos pendientes para siempre."
+  - title: "No funciona en localhost"
+    text: "Dinelco registra los dominios donde carga el formulario. Pedí el alta con tiempo."
+  - title: "La CSP necesita dos permisos"
+    text: "Además de frame_src hace falta form_action, porque el token viaja en un formulario."
+  - title: "Detrás de un CDN"
+    text: "Rails puede ver la IP del CDN y rechazar todos los avisos. Revisá request.remote_ip."
+  - title: "Un rechazo no es el final"
+    text: "La sesión sigue abierta y el cliente puede probar otra tarjeta en el mismo formulario."
+
+status:
+  - label: "Pruebas"
+    text: "Tests automáticos con respuestas simuladas, en Ruby 3.2 a 3.4 y Rails 7.1 a 8.1. Todavía no se probó contra los servidores de Dinelco."
+  - label: "Checkout v1"
+    text: "Sesión, consulta, reversa y catastro de tarjetas."
+  - label: "Pago con token v3"
+    text: "Implementado, sin verificar: la clave de prueba no tenía el permiso."
+  - label: "Instalación"
+    text: "Desde GitHub. Todavía no está en RubyGems."
+
+help:
+  - "Hacer un pago y una reversa en el entorno de pruebas de Dinelco."
+  - "Compartir un aviso real, sin datos personales, para confirmar su formato."
+  - "Probar el pago con token (v3) con una clave que tenga el permiso payment:create."
+
+# Usuarios de GitHub. Agregate en tu pull request, acá y en el README.
+contributors:
+  - macsimacsi
+
+# Tiene que ser igual al pedido de docs/agentes.md (lo comprueba test/docs_test.rb).
+prompt: |
+  Integrá Dinelco Checkout en esta app Rails con la gema dinelco-rails.
+
+  1. Agregá la gema al Gemfile desde github: "macsimacsi/dinelco-rails" y corré bundle install.
+  2. Leé AGENTS.md y docs/inicio-rapido.md, docs/avisos.md y docs/tips.md
+     dentro de la carpeta que devuelve `bundle show dinelco-rails`.
+  3. Mostrame un plan corto antes de tocar código: qué modelo representa el pedido,
+     dónde va el botón de pago y qué migraciones hacen falta.
+  4. Implementalo con tests, siguiendo docs/pruebas.md.
+  5. No escribas claves en el código ni llames a los servidores de Dinelco.
+     Al final decime qué tengo que cargar yo en las credenciales y qué pedirle a Dinelco.
+
+llms_notes: |
+  Reglas para quien integra la gema:
+
+  - Marcá un pedido como pagado solo con `session.paid?(amount:, reference:)` después de una consulta. Ni el aviso ni el evento `payment.success` del navegador prueban el pago.
+  - Los avisos no están firmados y no se reintentan. En `on_notification` encolá un job que consulte.
+  - Programá **siempre** un job que consulte los pagos pendientes cada pocos minutos.
+  - Usá una `client_reference_id` única por intento de pago.
+  - Pasale a `paid?` el monto guardado en tu base, no el que devuelve Dinelco.
+  - Un `payment.failed` no cierra la sesión: el cliente puede reintentar en el mismo formulario.
+  - Si la app tiene CSP, agregá el servidor de Dinelco a `frame_src` **y** a `form_action`.
+  - Ante `Dinelco::ConnectionError` en `pay_with_token`, consultá con `token_payment` antes de volver a cobrar.
+  - El formulario no carga en `localhost`. No intentes arreglarlo en el código: hace falta un dominio registrado por Dinelco.
+  - Los entornos son `:test` y `:production`.
+
+  Sin verificar o sin implementar:
+
+  - La gema se probó con respuestas simuladas, no contra los servidores de Dinelco.
+  - La documentación de Dinelco no es pública. No completes huecos de memoria: preguntá.
+  - La forma exacta de los avisos y el pago con token (API v3) no se verificaron con casos reales.
+  - Las IPs de los avisos son las que Dinelco informó en noviembre de 2026 y pueden cambiar.
+
+  Proyecto independiente y de código abierto. No es un producto oficial de Dinelco ni tiene su respaldo. Dinelco es una marca de su titular.

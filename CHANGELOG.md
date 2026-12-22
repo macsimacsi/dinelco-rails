@@ -7,3 +7,4 @@
 - `Dinelco::Session#paid?` que exige APPROVED, PYG, monto exacto y referencia.
 - Rails engine con `POST /dinelco/notifications` filtrado por IP de Dinelco.
 - Helpers `dinelco_checkout` y `dinelco_registry`; generador `rails g dinelco:install`.
+- Documentación AI-first: guías en `docs/`, `AGENTS.md`, `llms.txt` y web generada desde la misma fuente.

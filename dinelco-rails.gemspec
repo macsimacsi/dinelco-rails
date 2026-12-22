@@ -12,8 +12,13 @@ Gem::Specification.new do |spec|
   spec.license = "MIT"
   spec.required_ruby_version = ">= 3.1"
 
+  spec.homepage = "https://macsimacsi.github.io/dinelco-rails/"
+  spec.metadata["source_code_uri"] = "https://github.com/macsimacsi/dinelco-rails"
+  spec.metadata["documentation_uri"] = "https://macsimacsi.github.io/dinelco-rails/docs/inicio-rapido.html"
+  spec.metadata["changelog_uri"] = "https://github.com/macsimacsi/dinelco-rails/blob/main/CHANGELOG.md"
   spec.metadata["rubygems_mfa_required"] = "true"
 
-  spec.files = Dir["lib/**/*", "app/**/*", "config/**/*", "README.md", "LICENSE", "CHANGELOG.md"]
+  spec.files = Dir["lib/**/*", "app/**/*", "config/**/*", "docs/**/*", "README.md", "AGENTS.md",
+                   "LICENSE", "CHANGELOG.md"]
   spec.require_paths = ["lib"]
 end

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="es-PY">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= page ? "#{page.title} | #{site['name']}" : site["name"] %></title>
+<meta name="description" content="<%= ERB::Util.h(page ? page.description : site["summary"]) %>">
+<meta property="og:title" content="<%= ERB::Util.h(page ? page.title : site["headline"]) %>">
+<meta property="og:description" content="<%= ERB::Util.h(page ? page.description : site["summary"]) %>">
+<link rel="canonical" href="<%= site["url"] %>/<%= "docs/#{page.slug}.html" if page %>">
+<link rel="describedby" type="text/plain" href="<%= root %>llms.txt">
+<%- if page -%>
+<link rel="alternate" type="text/markdown" href="<%= page.slug %>.md">
+<%- end -%>
+<link rel="icon" type="image/svg+xml" href="<%= root %>favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Rethink+Sans:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="<%= root %>style.css">
+</head>
+<body<%= ' class="home"' unless page %>>
+<a class="skip" href="#contenido">Ir al contenido</a>
+<header class="top">
+  <a class="brand" href="<%= root %>index.html"><%= site["name"] %></a>
+  <nav aria-label="Principal">
+    <a href="<%= root %>docs/<%= pages.first.slug %>.html">Documentación</a>
+    <a href="<%= root %>docs/tips.html">Tips</a>
+    <a href="<%= root %>docs/agentes.html">Para agentes</a>
+    <a href="<%= site["repo"] %>">GitHub</a>
+  </nav>
+</header>
+<%= content %>
+<footer class="foot">
+  <p><%= ERB::Util.h(site["disclaimer"]) %></p>
+  <p><a href="<%= site["repo"] %>">Código en GitHub</a> <a href="<%= root %>llms.txt">llms.txt</a> <a href="<%= root %>llms-full.txt">llms-full.txt</a> <a href="<%= site["repo"] %>/blob/main/LICENSE">Licencia MIT</a></p>
+  <p>Gemas hermanas: <%= site["siblings"].map { |s| %(<a href="#{s['url']}">#{s['name']}</a>) }.join(" ") %></p>
+</footer>
+<script src="<%= root %>site.js"></script>
+</body>
+</html>
