@@ -1,0 +1,98 @@
+<main id="contenido">
+  <section class="hero">
+    <div class="hero-text">
+      <h1><%= ERB::Util.h(site["headline"]) %></h1>
+      <p><%= ERB::Util.h(site["lead"]) %></p>
+      <div class="actions">
+        <a class="button" href="docs/<%= pages.first.slug %>.html">Hacer el primer pago</a>
+        <a class="button quiet" href="docs/agentes.html">Dárselo a tu agente</a>
+      </div>
+      <p class="fine"><%= ERB::Util.h(site["fine"]) %></p>
+    </div>
+    <%= builder.lace %>
+  </section>
+
+  <section class="band">
+    <h2><%= ERB::Util.h(site["flow"]["title"]) %></h2>
+    <ol class="flow">
+      <%- site["flow"]["steps"].each do |step| -%>
+      <li>
+        <strong><%= ERB::Util.h(step["who"]) %></strong>
+        <h3><%= ERB::Util.h(step["title"]) %></h3>
+        <p><%= ERB::Util.h(step["text"]) %></p>
+      </li>
+      <%- end -%>
+    </ol>
+    <div class="split">
+      <%- site["code"].each do |sample| -%>
+      <figure>
+        <figcaption><%= ERB::Util.h(sample["caption"]) %></figcaption>
+        <%= builder.code_block(sample["source"], sample["language"]) %>
+      </figure>
+      <%- end -%>
+    </div>
+  </section>
+
+  <section class="band ai">
+    <div>
+      <h2>Un proyecto AI-first, y lo decimos</h2>
+      <p>La documentación está escrita para que la siga una persona o un agente de código, con las mismas reglas y los mismos ejemplos. En la práctica significa esto:</p>
+      <ul>
+        <li><strong>Una sola fuente en Markdown.</strong> Esta web, <a href="llms.txt">llms.txt</a> y <a href="llms-full.txt">llms-full.txt</a> salen de la carpeta <code>docs/</code>. Cada página tiene su versión <code>.md</code>.</li>
+        <li><strong>La documentación viaja con la gema.</strong> Un agente la lee sin internet, en la versión exacta que instalaste.</li>
+        <li><strong>Reglas explícitas en AGENTS.md.</strong> Qué hacer, qué no hacer y qué tiene que decidir una persona.</li>
+        <li><strong>Ejemplos revisados en CI.</strong> Un test comprueba la sintaxis de cada bloque Ruby y que los métodos del cliente existan.</li>
+        <li><strong>Lo no verificado está marcado.</strong> Un agente no debería tener que adivinar qué falta probar.</li>
+      </ul>
+    </div>
+    <figure>
+      <figcaption>Pegá esto en tu agente de código</figcaption>
+      <%= builder.code_block(site["prompt"], "text") %>
+    </figure>
+  </section>
+
+  <section class="band">
+    <h2>Lo que conviene saber antes de cobrar</h2>
+    <div class="tips">
+      <%- site["tips"].each do |tip| -%>
+      <article>
+        <h3><%= ERB::Util.h(tip["title"]) %></h3>
+        <p><%= ERB::Util.h(tip["text"]) %></p>
+      </article>
+      <%- end -%>
+    </div>
+    <p><a class="more" href="docs/tips.html">Ver todos los tips de implementación</a></p>
+  </section>
+
+  <section class="band join">
+    <div>
+      <h2>Hagámosla mejor entre todos</h2>
+      <p>No hace falta escribir código. Lo que más ayuda hoy es probar la gema en un entorno de pruebas real y contar qué pasó.</p>
+      <ul>
+        <%- site["help"].each do |item| -%>
+        <li><%= ERB::Util.h(item) %></li>
+        <%- end -%>
+      </ul>
+      <p class="actions"><a class="button solid" href="<%= site["repo"] %>/blob/main/CONTRIBUTING.md">Cómo colaborar</a> <a class="more" href="<%= site["repo"] %>/issues/new/choose">Contar una prueba</a></p>
+    </div>
+    <div>
+      <h3>Quienes colaboran</h3>
+      <ul class="people">
+        <%- site["contributors"].each do |login| -%>
+        <li><a href="https://github.com/<%= login %>"><img src="https://github.com/<%= login %>.png?size=144" width="72" height="72" alt="<%= login %>" loading="lazy"></a></li>
+        <%- end -%>
+        <li><a class="you" href="<%= site["repo"] %>/blob/main/CONTRIBUTING.md">Tu lugar</a></li>
+      </ul>
+      <p>Cuenta cualquier aporte: una prueba, un reporte, una corrección en la documentación o código.</p>
+    </div>
+  </section>
+
+  <section class="band status">
+    <h2>Estado del proyecto</h2>
+    <dl>
+      <%- site["status"].each do |row| -%>
+      <div><dt><%= ERB::Util.h(row["label"]) %></dt><dd><%= ERB::Util.h(row["text"]) %></dd></div>
+      <%- end -%>
+    </dl>
+  </section>
+</main>

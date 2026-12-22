@@ -1,0 +1,34 @@
+<%- previous, following = builder.neighbors(page) -%>
+<div class="docs">
+  <details class="menu" open>
+    <summary>Páginas</summary>
+    <nav aria-label="Documentación">
+      <%- site["nav"].each do |group| -%>
+      <p><%= group["title"] %></p>
+      <ul>
+        <%- group["pages"].each do |slug| -%>
+        <li><a href="<%= slug %>.html"<%= ' aria-current="page"' if slug == page.slug %>><%= ERB::Util.h(builder.page(slug).title) %></a></li>
+        <%- end -%>
+      </ul>
+      <%- end -%>
+    </nav>
+  </details>
+  <main id="contenido">
+    <h1><%= ERB::Util.h(page.title) %></h1>
+    <p class="lead"><%= ERB::Util.h(page.description) %></p>
+    <p class="tools"><button type="button" class="copy-page" data-source="<%= page.slug %>.md">Copiar como Markdown</button> <a href="<%= page.slug %>.md">Ver .md</a> <a href="<%= site["repo"] %>/edit/main/docs/<%= page.slug %>.md">Editar en GitHub</a></p>
+    <%= builder.markdown(page.markdown) %>
+    <nav class="pager" aria-label="Páginas vecinas">
+      <% if previous %><a href="<%= previous.slug %>.html"><small>Anterior</small><%= ERB::Util.h(previous.title) %></a><% end %>
+      <% if following %><a class="next" href="<%= following.slug %>.html"><small>Siguiente</small><%= ERB::Util.h(following.title) %></a><% end %>
+    </nav>
+  </main>
+  <aside aria-label="En esta página">
+    <p>En esta página</p>
+    <ul>
+      <%- builder.toc(page).each do |id, title| -%>
+      <li><a href="#<%= id %>"><%= title %></a></li>
+      <%- end -%>
+    </ul>
+  </aside>
+</div>

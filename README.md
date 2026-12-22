@@ -1,174 +1,87 @@
 # dinelco-rails
 
-Integración de **Dinelco Checkout** (red Bepsa) para Ruby on Rails: pago con tarjeta en un iframe
-(incluye 3DS), consulta del estado, reversa, catastro de tarjetas y pago con un toque.
+Cobrá con **Dinelco Checkout** (red Bepsa) desde Ruby on Rails: formulario embebido con 3DS, consulta del estado, reversa y tarjetas guardadas.
 
-- Cliente en Ruby puro (`Net::HTTP`), usable fuera de Rails.
-- Rails engine opcional que recibe los avisos y te avisa para que consultes el estado real.
-- Probado con Ruby 3.2 a 3.4 y Rails 7.1 a 8.1.
+- Cliente en Ruby puro (`Net::HTTP`). Se puede usar fuera de Rails.
+- Engine opcional que recibe los avisos, filtra por IP y llama a tu código para que consultes el estado real.
+- Helpers de vista para el formulario de pago y el de catastro, y generador de instalación.
+- Tests con Ruby 3.2 a 3.4 y Rails 7.1 a 8.1.
 
-> Dinelco no publica su documentación en internet: la entrega al comercio durante el alta
-> (`https://test-checkout.dinelco.com.py/dinelco-checkout/docs/es/`). Esta gema se armó con esa
-> información tal como la describen integraciones públicas. Revisá la sección **A verificar**.
+> Proyecto independiente y de código abierto. No es un producto oficial de Dinelco ni tiene su respaldo. Dinelco es una marca de su titular.
+
+## Un proyecto AI-first
+
+La documentación está escrita para que la siga una persona o un agente de código:
+
+- [AGENTS.md](AGENTS.md) tiene las reglas de integración y lo que tiene que decidir una persona.
+- [docs/](docs/) es la única fuente. De ahí salen la web, `llms.txt` y `llms-full.txt`, y viaja dentro de la gema.
+- Los ejemplos se revisan en CI: sintaxis, métodos del cliente y enlaces.
+- Lo que no se verificó está marcado como tal.
+
+Si trabajás con un agente, empezá por [este pedido para copiar](docs/agentes.md).
 
 ## Instalación
 
 ```ruby
-# Gemfile
 gem "dinelco-rails", github: "macsimacsi/dinelco-rails"
 ```
 
 ```sh
+bundle install
 bin/rails generate dinelco:install
 ```
 
-```yaml
-# bin/rails credentials:edit
-dinelco:
-  secret_key: "di_sk_..."
+## Cómo se ve
+
+```ruby
+# Al apretar "Pagar"
+response = Dinelco.client.create_session(
+  client_reference_id: payment.reference,
+  amount: payment.amount,
+  target_origin: request.base_url,
+  return_url: order_url(order),
+  callback_url: "#{request.base_url}/dinelco/notifications"
+)
+payment.update!(integrity_token: response["integrityToken"])
 ```
 
-| Entorno | Host |
+```erb
+<%= dinelco_checkout(@payment.integrity_token, data: { controller: "dinelco" }) %>
+```
+
+```ruby
+# Lo único que confirma el pago
+session = Dinelco.client.session_by_reference(payment.reference)
+payment.paid! if session.paid?(amount: payment.amount, reference: payment.reference)
+```
+
+El recorrido completo, con modelo, rutas, vistas y JavaScript, está en [Primer pago](docs/inicio-rapido.md).
+
+## Documentación
+
+| Página | Contenido |
 |---|---|
-| `:test` (por defecto) | `https://test-checkout.dinelco.com.py` |
-| `:production` | `https://checkout.dinelco.com.py` |
+| [Primer pago](docs/inicio-rapido.md) | De cero a un pago de prueba, archivo por archivo |
+| [Avisos y consulta](docs/avisos.md) | Por qué un aviso de Dinelco no alcanza para dar un pago por bueno y cómo conciliar los pendientes |
+| [Tarjetas guardadas](docs/tarjetas.md) | Catastrar una tarjeta y cobrar con un toque, con cuidado de no cobrar dos veces |
+| [Reversas](docs/reversas.md) | Devolver un pago completo dentro de las 24 horas y confirmar que se hizo |
+| [Tips de implementación](docs/tips.md) | Errores que conviene resolver antes de cobrar |
+| [Pruebas](docs/pruebas.md) | Tests listos para copiar |
+| [Pasar a producción](docs/produccion.md) | Lista de control |
+| [Errores frecuentes](docs/errores.md) | Del síntoma a la causa |
+| [Referencia](docs/referencia.md) | Métodos, parámetros y configuración |
 
-Autenticación: `Authorization: Bearer di_sk_...`. La clave es secreta y solo va en el servidor.
-Para reversas necesita el permiso `payment:reversal`; para cobrar con tarjetas guardadas, `payment:create`.
+## Estado
 
-El iframe solo carga en dominios que Dinelco registra (`frame-ancestors`), así que pediles que
-habiliten el tuyo. No acepta `localhost`.
+- **Sin probar contra Dinelco.** Los tests usan respuestas simuladas. Falta verificar la forma exacta de los avisos y el pago con token (v3).
+- **Documentación de Dinelco no pública.** La entregan al comercio en el alta; esta gema se armó con lo que describen integraciones públicas.
+- **Sin publicar en RubyGems.** Se instala desde GitHub.
 
-## Flujo de pago
+## Sumate
 
-1. **Crear la sesión** (una referencia única por intento):
+Lo que más ayuda hoy es probar la gema en un entorno de pruebas real y [contar qué pasó](https://github.com/macsimacsi/dinelco-rails/issues/new/choose). No hace falta escribir código. En [CONTRIBUTING.md](CONTRIBUTING.md) está la lista de lo que falta y cómo agregarte acá:
 
-   ```ruby
-   checkout = Dinelco.client.create_session(
-     client_reference_id: "PED-#{order.id}-#{attempt}",
-     amount: order.total,                         # guaraníes enteros
-     target_origin: request.base_url,             # origen donde se embebe el iframe
-     return_url: order_url(order),
-     callback_url: "#{request.base_url}/dinelco/notifications",
-     metadata: { pedido: order.id.to_s }
-   )
-   @token = checkout["integrityToken"]            # dura unos 10 minutos (expirationDate)
-   ```
-
-2. **Mostrar el iframe:**
-
-   ```erb
-   <%= dinelco_checkout(@token, data: { controller: "dinelco" }) %>
-   ```
-
-   El helper dibuja el iframe `dinelcoCheckout` y un formulario oculto que hace POST del token
-   (campo `JWT`) a `/d/api/checkout-session/validate`. Este Stimulus lo envía y escucha los eventos:
-
-   ```js
-   // app/javascript/controllers/dinelco_controller.js
-   import { Controller } from "@hotwired/stimulus"
-
-   export default class extends Controller {
-     static targets = ["form"]
-     static values = { verifyUrl: String }
-
-     connect() {
-       this.origin = this.element.dataset.dinelcoOrigin
-       this.listener = (event) => {
-         if (event.origin !== this.origin) return
-         const status = event.data?.paymentStatus || event.data?.registryStatus
-         if (status) this.dispatch("status", { detail: { status, data: event.data } })
-         // payment.success / payment.failed / registry.success / registry.failed / registry.cancel
-         if (status && this.hasVerifyUrlValue) window.location.assign(this.verifyUrlValue)
-       }
-       window.addEventListener("message", this.listener)
-       this.formTarget.submit()
-     }
-
-     disconnect() { window.removeEventListener("message", this.listener) }
-   }
-   ```
-
-   El evento del navegador **no confirma el pago**: usalo para ir a una página que consulte el estado.
-
-3. **Consultar el estado** (la única fuente de verdad):
-
-   ```ruby
-   session = Dinelco.client.session_by_reference("PED-#{order.id}-#{attempt}")
-   session.payment_status # nil, "PROCESSING", "APPROVED", "REJECTED", "VOIDED"
-   if session.paid?(amount: order.total, reference: "PED-#{order.id}-#{attempt}")
-     order.paid!(session.operation_number)
-   end
-   ```
-
-   `paid?` exige `APPROVED`, número de operación, moneda `PYG`, el monto exacto y la misma referencia.
-   Tras un rechazo la sesión sigue abierta y el cliente puede reintentar en el mismo iframe.
-
-4. **Avisos.** Dinelco hace POST a `callback_url` (o a la URL por defecto del comercio).
-   **No están firmados y no se reintentan.** El engine solo acepta las IPs de Dinelco
-   (prueba `190.128.216.70`, producción `190.128.216.66` y `.67`), publica `notification.dinelco`
-   y responde 200:
-
-   ```ruby
-   config.on_notification = ->(notification) do
-     DinelcoSyncJob.perform_later(notification.client_reference_id)  # el job consulta y decide
-   end
-   ```
-
-   Como no hay reintentos, programá además un job que consulte los pagos pendientes cada pocos
-   minutos. Si tu app está detrás de un proxy que no deja ver la IP real, configurá
-   `config.verify_notification_ip = false` y apoyate solo en la consulta.
-
-## Reversa
-
-```ruby
-Dinelco.client.reverse(operation_number: order.dinelco_operation, client_reference_id: ref)
-```
-
-Total, dentro de las 24 h y solo para marcas habilitadas. Errores como
-`APPROVED_PAYMENT_NOT_FOUND_FOR_REVERSAL` llegan en `Dinelco::ApiError#code`. Dinelco avisa el
-resultado con `event: "payment.reversal.approved"` o `"payment.reversal.rejected"`.
-
-## Tarjetas guardadas (pago con un toque)
-
-```ruby
-registry = Dinelco.client.create_registry_session(client_reference_id: "REG-#{user.id}-#{SecureRandom.hex(3)}",
-                                                  target_origin: request.base_url,
-                                                  callback_url: "#{request.base_url}/dinelco/notifications")
-# Vista: <%= dinelco_registry(registry["integrityToken"], data: { controller: "dinelco" }) %>
-
-# En el aviso del catastro llega notification.registry_info:
-#   { "status" => "SUCCESSFUL", "paymentMethodInfo" => { "tokenId" => "...", "cardBrand" => "VSA", ... } }
-
-payment = Dinelco.client.pay_with_token(client_reference_id: ref, amount: 50_000, token_id: card.token_id)
-payment.paid?(amount: 50_000, reference: ref)
-
-# Si el cobro no respondió (timeout), consultá ANTES de reintentar para no cobrar dos veces:
-Dinelco.client.token_payment(ref)
-```
-
-El catastro exige 3DS con desafío: si el banco no lo pide, Dinelco cancela el catastro.
-
-## Tarjetas de prueba
-
-| Tarjeta | Número | Caso |
-|---|---|---|
-| Visa | 4456 5300 0000 1005 | Aprobada sin desafío |
-| Mastercard | 5200 0000 0000 2235 | Aprobada sin desafío |
-| Visa | terminada en 1096 | Desafío 3DS (OTP 1234) |
-| Mastercard | terminada en 2151 | Desafío 3DS (OTP 1234) |
-
-Para un rechazo usá un vencimiento pasado o un CVV distinto.
-
-## A verificar con la documentación oficial
-
-- **Forma exacta de los avisos.** La gema toma `clientReferenceId` del cuerpo o de `data`, y
-  `registryInfo` para el catastro. No se probó con un aviso real.
-- **El `tokenId` del catastro llega solo en el aviso**, que no está firmado. Antes de guardarlo,
-  verificá la IP, que el catastro esté pendiente y que `session(session_id).session_status == "SUCCESS"`.
-- **Pago con token (v3)** no se pudo probar en sandbox: la clave de prueba no tiene `payment:create`.
-- Las IPs de los avisos las informó Dinelco en noviembre de 2026; pueden cambiar
-  (`config.notification_ips = [...]`).
+<a href="https://github.com/macsimacsi"><img src="https://github.com/macsimacsi.png?size=96" width="48" height="48" alt="macsimacsi"></a>
 
 ## Desarrollo
 
@@ -176,4 +89,5 @@ Para un rechazo usá un vencimiento pasado o un CVV distinto.
 bundle install
 bundle exec rake test
 bundle exec rubocop
+bundle exec ruby site/build.rb # genera la web en _site/
 ```
